@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>گزارش روزانه</title>
+<style>
+:root{color-scheme:light;--bg:#eef1f6;--card:#fff;--field:#fff;--fg:#1d2433;--mut:#5d6679;--line:#ccd3df;--btn:#e8edff;--btnfg:#2a46b0;--del:#fdeaea;--delfg:#b02a2a;--warn:#a65500}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1218;--card:#1a1f29;--field:#11151d;--fg:#e6e9f0;--mut:#9aa3b5;--line:#343c4d;--btn:#263154;--btnfg:#b4c3ff;--del:#40232a;--delfg:#ffa3a3;--warn:#ffb65c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Vazirmatn,Tahoma,sans-serif;font-size:15px}
+main{max-width:640px;margin:auto;padding:12px 12px 130px}
+h1{font-size:20px;margin:0}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px #0001}
+.row{display:flex;gap:8px;margin-bottom:8px;align-items:end}
+.row>*{flex:1;min-width:0}
+label{font-size:12px;color:var(--mut);display:block}
+input,select,textarea,button{font:inherit;width:100%;padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--field);color:var(--fg)}
+textarea{resize:vertical;min-height:44px}
+button{cursor:pointer;background:var(--btn);border:0;color:var(--btnfg);font-weight:bold}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:bold}
+.small{width:auto;padding:6px 12px}
+.time{text-align:center}input.bad{border:2px solid #e5484d}
+.tm{display:flex;gap:4px}.tm input{flex:1;min-width:0}.ap{width:auto;flex:none;padding:6px 8px;font-size:13px;white-space:nowrap}
+.del{background:var(--del);color:var(--delfg)}
+#dayName{font-size:17px}
+.mut{font-size:12px;color:var(--mut);font-weight:normal}
+.now{font-size:12px;padding:4px;margin-top:4px}
+.warn{color:var(--warn);font-size:12px}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--card);box-shadow:0 -2px 8px #0002;padding:10px}
+footer div{max-width:640px;margin:auto}
+#total{text-align:center;margin-bottom:8px;font-weight:bold}
+.x{background:#1e7a45;color:#fff}.p{background:#b83232;color:#fff}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--fg);width:min(320px,90vw);text-align:center}dialog::backdrop{background:#0008}
+</style>
+</head>
+<body>
+<main>
+<div class="head"><h1>📒 گزارش روزانه</h1><button class="small" id="theme" aria-label="حالت تاریک و روشن">🌙</button></div>
+<div class="card">
+ <div class="head" style="margin:0">
+  <div><div id="dayName"></div><div class="mut" id="mode"></div></div>
+  <button class="small" id="change">روزهای دیگر</button>
+ </div>
+ <div id="picker" hidden>
+  <div class="row" style="margin-top:10px">
+   <label>سال<select id="y"></select></label>
+   <label>ماه<select id="m"></select></label>
+   <label>روز<select id="d"></select></label>
+  </div>
+  <button id="today">برگشت به امروز</button>
+ </div>
+</div>
+<div id="list"></div>
+<button id="add">➕ افزودن بخش</button>
+<div class="card" style="margin-top:10px">
+ <div class="row">
+  <button id="backup">⬇️ پشتیبان همه‌ی روزها</button>
+  <button id="restore">⬆️ بازیابی پشتیبان</button>
+ </div>
+ <input type="file" id="file" accept=".json" hidden>
+ <div class="warn" id="store"></div>
+</div>
+</main>
+<footer><div>
+ <div id="total"></div>
+ <div class="row" style="margin:0">
+  <button class="x" id="xlsx">دانلود Excel</button>
+  <button class="p" id="pdf">دانلود PDF</button>
+ </div>
+</div></footer>
+<dialog id="dlg"><p id="msg"></p><form method="dialog" class="row" style="margin:0"><button id="yes" value="yes"></button><button id="no" value="no">خیر</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const DAYS=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});
+function jal(date){const o={};fmt.formatToParts(date).forEach(p=>o[p.type]=parseInt(p.value));return[o.year,o.month,o.day]}
+function greg(y,m,d){
+ const off=(m<=7?(m-1)*31:186+(m-7)*30)+d-1;
+ for(const k of[0,-1,1,-2,2,-3,3]){const g=new Date(y+621,2,21+off+k,12),j=jal(g);if(j[0]==y&&j[1]==m&&j[2]==d)return g}
+ return null;
+}
+const pad=n=>String(n).padStart(2,'0');
+const latin=s=>s.replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);
+/* "1715", "915", "9", "9:5" -> 24h "HH:MM"; invalid -> "" */
+function parseTime(v){
+ const s=latin(v).trim().replace(/\D+$/,'');
+ let m=s.match(/^(\d{1,2})\D(\d{1,2})$/);
+ if(!m&&/^\d{1,4}$/.test(s))m=s.length<3?[s,s,0]:[s,s.slice(0,-2),s.slice(-2)];
+ if(!m)return'';
+ const h=+m[1]===24?0:+m[1],n=+m[2];
+ return h<24&&n<60?pad(h)+':'+pad(n):'';
+}
+const AP=['ق.ظ','ب.ظ'];
+const toMin=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+const clock=t=>t?(+t.slice(0,2)%12||12)+t.slice(2):'';
+const period=t=>+t.slice(0,2)<12?0:1;
+const show=t=>t?clock(t)+' '+AP[period(t)]:'';
+function to24(v,p){const h=+v.slice(0,2);return h>=1&&h<=12?pad(h%12+p*12)+v.slice(2):v}
+/* no manual choice: the soonest such time after ref, else 7-11 is morning */
+function guess(v,ref){
+ if(ref){const gap=p=>(toMin(to24(v,p))-toMin(ref)+1440)%1440;return gap(0)<=gap(1)?0:1}
+ const h=+v.slice(0,2);return h>=7&&h<=11?0:1;
+}
+const mem={};let persistent=true;
+function load(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):mem[k]}catch(e){persistent=false;return mem[k]}}
+function save(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){persistent=false;warnStore()}}
+function warnStore(){$('store').textContent=persistent?'اطلاعات خودکار داخل برنامه ذخیره می‌شود. گاهی پشتیبان بگیرید.':'⚠️ اطلاعات ذخیره نمی‌شود؛ قبل از بستن، خروجی یا پشتیبان بگیرید.'}
+
+let rows=[],key='';
+function ask(text,yesNo=true){
+ const d=$('dlg');$('msg').textContent=text;$('no').hidden=!yesNo;$('yes').textContent=yesNo?'بله':'باشه';
+ d.returnValue='';d.showModal();
+ return new Promise(res=>d.onclose=()=>res(d.returnValue==='yes'));
+}
+const blank=(start='')=>({start,end:'',title:'',note:''});
+function mins(r){if(!r.start||!r.end)return 0;const t=s=>+s.slice(0,2)*60+ +s.slice(3,5);return(t(r.end)-t(r.start)+1440)%1440}
+const hm=n=>Math.floor(n/60)+':'+pad(n%60);
+const total=()=>rows.reduce((a,r)=>a+mins(r),0);
+function info(){
+ const y=+$('y').value,m=+$('m').value,d=+$('d').value,w=DAYS[greg(y,m,d).getDay()];
+ return{day:w,date:`${y}/${pad(m)}/${pad(d)}`,name:`گزارش_${w}_${y}-${pad(m)}-${pad(d)}`};
+}
+function fillDays(){
+ const y=+$('y').value,m=+$('m').value;let d=+$('d').value||1;
+ const len=m<=6?31:m<=11?30:(greg(y,12,30)?30:29);
+ $('d').innerHTML=Array.from({length:len},(_,i)=>`<option>${i+1}</option>`).join('');
+ $('d').value=Math.min(d,len);
+}
+function openDay(){
+ const i=info();key='report:'+i.date;
+ $('dayName').textContent=`${i.day} ${+$('d').value} ${MONTHS[$('m').value-1]} ${$('y').value}`;
+ $('mode').textContent=auto?'امروز (تاریخ خودکار)':'روز انتخابی (دستی)';
+ rows=(load(key)||[blank()]).map(r=>({...r}));render();
+}
+function update(){
+ save(key,rows);
+ rows.forEach((r,i)=>{const n=mins(r),w=$('dur'+i);w.textContent=w.parentNode.querySelector('.bad')?'⚠️ ساعت نامعتبر است (مثلاً 5:30)':n?'مدت: '+hm(n)+(n>360?' ⚠️ ق.ظ / ب.ظ را بررسی کنید':''):''});
+ $('total').textContent='مجموع مطالعه: '+hm(total());
+}
+function render(){
+ $('list').innerHTML='';
+ rows.forEach((r,i)=>{
+  const c=document.createElement('div');c.className='card';
+  c.innerHTML=`<div class="head"><span dir="ltr">P${i+1}</span><button class="small del" data-del>حذف</button></div>
+  <div class="row">
+   <div><label>شروع</label><div class="tm"><input class="time" data-f="start" aria-label="ساعت شروع" inputmode="numeric" dir="ltr" maxlength="5" placeholder="--:--" autocomplete="off"><button class="ap" data-ap="start"></button></div><button class="now" data-now="start">⏱ الان</button></div>
+   <div><label>پایان</label><div class="tm"><input class="time" data-f="end" aria-label="ساعت پایان" inputmode="numeric" dir="ltr" maxlength="5" placeholder="--:--" autocomplete="off"><button class="ap" data-ap="end"></button></div><button class="now" data-now="end">⏱ الان</button></div>
+  </div>
+  <label>درس / فعالیت<input data-f="title" placeholder="مثلاً فیلم عربی"></label>
+  <label style="margin-top:8px">توضیحات<textarea data-f="note" placeholder="مثلاً ۲۰ تست"></textarea></label>
+  <div class="warn" id="dur${i}"></div>`;
+  const chosen={},ref=f=>f==='end'?r.start:(i?rows[i-1].end:'');
+  const paint=f=>c.querySelector(`[data-ap=${f}]`).textContent=AP[r[f]?period(r[f]):chosen[f]??(ref(f)?period(ref(f)):0)];
+  c.querySelectorAll('[data-f]').forEach(e=>{
+   const f=e.dataset.f;
+   if(f!=='start'&&f!=='end'){e.value=r[f];e.oninput=()=>{r[f]=e.value;update()};return}
+   e.value=clock(r[f]);
+   e.onfocus=e.onclick=()=>setTimeout(()=>{if(document.activeElement===e)e.select()});
+   e.oninput=()=>{const v=parseTime(e.value);r[f]=v&&to24(v,chosen[f]??guess(v,ref(f)));if(r[f]&&/^\d{4}$/.test(latin(e.value)))e.value=clock(r[f]);e.classList.remove('bad');paint(f);update()};
+   e.onblur=()=>{if(r[f])e.value=clock(r[f]);e.classList.toggle('bad',!r[f]&&e.value!=='');update()};
+  });
+  c.querySelectorAll('[data-ap]').forEach(b=>{
+   const f=b.dataset.ap;paint(f);
+   b.onclick=()=>{chosen[f]=1-AP.indexOf(b.textContent);if(r[f])r[f]=pad(+r[f].slice(0,2)%12+chosen[f]*12)+r[f].slice(2);paint(f);update()};
+  });
+  c.querySelectorAll('[data-now]').forEach(b=>b.onclick=()=>{
+   const t=new Date(),f=b.dataset.now,e=c.querySelector(`[data-f=${f}]`);
+   r[f]=pad(t.getHours())+':'+pad(t.getMinutes());delete chosen[f];
+   e.value=clock(r[f]);e.classList.remove('bad');paint(f);update();
+  });
+  c.querySelector('[data-del]').onclick=async()=>{const day=key;if(await ask('این بخش حذف شود؟')&&day===key){rows.splice(i,1);render()}};
+  $('list').appendChild(c);
+ });
+ update();
+}
+function download(blob,name){
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+const enc=new TextEncoder();
+/* ---------- Excel ---------- */
+const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+function crc(b){let c=~0;for(const x of b)c=CRC[(c^x)&255]^(c>>>8);return(~c)>>>0}
+function zip(files){
+ const parts=[],central=[];let off=0,csize=0;
+ const le=a=>{const o=[];for(const[v,n]of a)for(let i=0;i<n;i++)o.push((v>>>(8*i))&255);return new Uint8Array(o)};
+ for(const[name,text]of files){
+  const n=enc.encode(name),d=enc.encode(text),c=crc(d);
+  const com=[[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[c,4],[d.length,4],[d.length,4],[n.length,2],[0,2]];
+  const h=le([[0x04034b50,4],...com]);parts.push(h,n,d);
+  const ch=le([[0x02014b50,4],[20,2],...com,[0,2],[0,2],[0,2],[0,4],[off,4]]);central.push(ch,n);
+  off+=h.length+n.length+d.length;csize+=ch.length+n.length;
+ }
+ const end=le([[0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[csize,4],[off,4],[0,2]]);
+ return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const esc=s=>String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function makeXlsx(){
+ const i=info();
+ const S=(ref,v,s)=>`<c r="${ref}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+ const T=(ref,t)=>t?`<c r="${ref}" s="3"><v>${(+t.slice(0,2)*60+ +t.slice(3,5))/1440}</v></c>`:`<c r="${ref}" s="3"/>`;
+ let x=`<row r="1">${S('A1',`گزارش ${i.day} ${i.date}`,1)}</row><row r="2">`+['بخش','شروع','پایان','مدت','درس / فعالیت','توضیحات'].map((h,k)=>S('ABCDEF'[k]+2,h,2)).join('')+'</row>';
+ rows.forEach((r,k)=>{const n=k+3;x+=`<row r="${n}">${S('A'+n,'P'+(k+1),5)}${T('B'+n,r.start)}${T('C'+n,r.end)}<c r="D${n}" s="4"><v>${mins(r)/1440}</v></c>${S('E'+n,r.title,5)}${S('F'+n,r.note,5)}</row>`});
+ const t=rows.length+3;
+ x+=`<row r="${t}">${S('A'+t,'مجموع',2)}<c r="D${t}" s="4">${rows.length?`<f>SUM(D3:D${t-1})</f>`:''}<v>${total()/1440}</v></c></row>`;
+ const ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',h='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',ct='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+ const xf=(num,font,fill)=>`<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>`;
+ return zip([
+ ['[Content_Types].xml',`${h}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${ct}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${ct}styles+xml"/></Types>`],
+ ['_rels/.rels',`${h}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+ ['xl/workbook.xml',`${h}<workbook ${ns} xmlns:r="${rel}"><sheets><sheet name="گزارش" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+ ['xl/_rels/workbook.xml.rels',`${h}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+ ['xl/styles.xml',`${h}<styleSheet ${ns}><numFmts count="2"><numFmt numFmtId="164" formatCode="h:mm AM/PM"/><numFmt numFmtId="165" formatCode="[h]:mm"/></numFmts><fonts count="2"><font><sz val="12"/><name val="Tahoma"/></font><font><b/><sz val="12"/><name val="Tahoma"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE4FF"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6"><xf/>${xf(0,1,0)}${xf(0,1,2)}${xf(164,0,0)}${xf(165,0,0)}${xf(0,0,0)}</cellXfs></styleSheet>`],
+ ['xl/worksheets/sheet1.xml',`${h}<worksheet ${ns}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews><sheetFormatPr defaultRowHeight="20"/><cols>${[8,10,10,10,32,44].map((w,k)=>`<col min="${k+1}" max="${k+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${x}</sheetData><mergeCells count="1"><mergeCell ref="A1:F1"/></mergeCells><pageSetup paperSize="9" fitToHeight="0"/></worksheet>`]
+ ]);
+}
+/* ---------- PDF: draw pages on canvas, so Persian text is shaped correctly ---------- */
+function makePdf(){
+ const i=info(),W=1240,H=1754,M=60,cols=[70,150,150,100,290,360],LH=36;
+ const pages=[];let cv,g,y;
+ function text(s,cx,cy){g.fillStyle='#111';g.fillText(s,cx,cy)}
+ function wrap(s,w){
+  const out=[];
+  for(const para of String(s).split('\n')){
+   let line='';
+   for(let word of para.split(/\s+/)){
+    const t=line?line+' '+word:word;
+    if(g.measureText(t).width<=w){line=t;continue}
+    if(line)out.push(line);
+    while(g.measureText(word).width>w){let n=word.length-1;while(n>1&&g.measureText(word.slice(0,n)).width>w)n--;out.push(word.slice(0,n));word=word.slice(n)}
+    line=word;
+   }
+   out.push(line);
+  }
+  return out;
+ }
+ function row(lines,h,bg){
+  let x=W-M;
+  cols.forEach((w,k)=>{
+   x-=w;if(bg){g.fillStyle=bg;g.fillRect(x,y,w,h)}
+   g.strokeStyle='#888';g.strokeRect(x,y,w,h);
+   lines[k].forEach((l,n)=>text(l,x+w/2,y+h/2+(n-(lines[k].length-1)/2)*LH));
+  });
+  y+=h;
+ }
+ const font=b=>g.font=(b?'bold ':'')+'24px Vazirmatn,Tahoma,sans-serif';
+ function page(){
+  cv=document.createElement('canvas');cv.width=W;cv.height=H;pages.push(cv);g=cv.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);g.direction='rtl';g.textAlign='center';g.textBaseline='middle';
+  g.font='bold 36px Tahoma,sans-serif';text(`گزارش ${i.day} ${i.date}`,W/2,80);
+  y=140;font(true);row(['بخش','شروع','پایان','مدت','درس / فعالیت','توضیحات'].map(s=>[s]),60,'#dce4ff');font();
+ }
+ page();
+ rows.forEach((r,k)=>{
+  const title=wrap(r.title,cols[4]-20),note=wrap(r.note,cols[5]-20),n=Math.max(title.length,note.length),per=38;
+  for(let s=0;s<n;s+=per){
+   const a=title.slice(s,s+per),b=note.slice(s,s+per),h=Math.max(a.length,b.length,1)*LH+24;
+   if(y+h>H-M)page();
+   row([['P'+(k+1)],[s?'':show(r.start)],[s?'':show(r.end)],[s?'':hm(mins(r))],a,b],h);
+  }
+ });
+ if(y+90>H-M)page();
+ g.font='bold 30px Tahoma,sans-serif';text('مجموع مطالعه: '+hm(total()),W/2,y+50);
+ const parts=[],offs=[];let len=0;
+ const put=v=>{const b=typeof v=='string'?enc.encode(v):v;parts.push(b);len+=b.length};
+ const obj=(n,body,stream)=>{offs[n]=len;put(`${n} 0 obj\n${body}\n`);if(stream){put('stream\n');put(stream);put('\nendstream\n')}put('endobj\n')};
+ put('%PDF-1.4\n');
+ obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+ obj(2,`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_,k)=>(3+k*3)+' 0 R').join(' ')}]>>`);
+ pages.forEach((c,k)=>{
+  const p=3+k*3,img=Uint8Array.from(atob(c.toDataURL('image/jpeg',.92).split(',')[1]),ch=>ch.charCodeAt(0)),cmd='q 595 0 0 842 0 0 cm /I Do Q';
+  obj(p,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${p+2} 0 R>>>>/Contents ${p+1} 0 R>>`);
+  obj(p+1,`<</Length ${cmd.length}>>`,cmd);
+  obj(p+2,`<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>`,img);
+ });
+ const x=len,N=offs.length;
+ put(`xref\n0 ${N}\n0000000000 65535 f \n`);
+ for(let n=1;n<N;n++)put(String(offs[n]).padStart(10,'0')+' 00000 n \n');
+ put(`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+ return new Blob(parts,{type:'application/pdf'});
+}
+/* ---------- start ---------- */
+/* the study day ends at 04:00, so a 00:30 session stays on the previous day */
+function nowDate(){const n=new Date();n.setHours(n.getHours()-4);return jal(n)}
+let auto=true;
+const selected=()=>[+$('y').value,+$('m').value,+$('d').value];
+function goToday(){
+ const[y,m,d]=nowDate();auto=true;
+ if(![...$('y').options].some(o=>+o.value===y))$('y').add(new Option(y,y));
+ $('y').value=y;$('m').value=m;fillDays();$('d').value=d;openDay();
+}
+function picked(){auto=selected().join()===nowDate().join();openDay()}
+function tick(){if(auto&&selected().join()!==nowDate().join())goToday()}
+const ty=nowDate()[0];
+for(let y=ty-2;y<=ty+3;y++)$('y').add(new Option(y,y));
+MONTHS.forEach((n,k)=>$('m').add(new Option(n,k+1)));
+$('y').onchange=$('m').onchange=()=>{fillDays();picked()};
+$('d').onchange=picked;
+$('change').onclick=()=>$('picker').hidden=!$('picker').hidden;
+$('today').onclick=()=>{goToday();$('picker').hidden=true};
+setInterval(tick,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+const dark=matchMedia('(prefers-color-scheme: dark)');
+function setTheme(t){document.documentElement.dataset.theme=t;$('theme').textContent=t==='dark'?'☀️':'🌙'}
+const autoTheme=()=>setTheme(load('theme')||(dark.matches?'dark':'light'));
+dark.onchange=autoTheme;
+$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';save('theme',t);setTheme(t)};
+$('add').onclick=()=>{rows.push(blank(rows.length?rows[rows.length-1].end:''));render()};
+$('xlsx').onclick=()=>download(makeXlsx(),info().name+'.xlsx');
+$('pdf').onclick=()=>download(makePdf(),info().name+'.pdf');
+$('backup').onclick=()=>{
+ const all={...mem};
+ try{for(let k=0;k<localStorage.length;k++){const n=localStorage.key(k);if(n.startsWith('report:'))all[n]=load(n)}}catch(e){}
+ download(new Blob([JSON.stringify(all)],{type:'application/json'}),'backup_'+info().name+'.json');
+};
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';
+ if(!f)return;
+ try{
+  const data=JSON.parse(await f.text());
+  if(!await ask('روزهای داخل پشتیبان جایگزین همان روزهای فعلی شوند؟'))return;
+  for(const k in data)if(k.startsWith('report:')&&Array.isArray(data[k]))save(k,data[k].map(r=>({start:String(r.start||''),end:String(r.end||''),title:String(r.title||''),note:String(r.note||'')})));
+  openDay();await ask('بازیابی شد',false);
+ }catch(err){ask('فایل پشتیبان معتبر نیست',false)}
+};
+autoTheme();goToday();warnStore();
+</script>
+</body>
+</html>
