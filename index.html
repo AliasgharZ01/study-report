@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>گزارش روزانه</title>
+<style>
+:root{color-scheme:light;--bg:#f2f4f7;--card:#fff;--fg:#17202e;--mut:#667085;--line:#e3e7ee;--acc:#0e7c72;--soft:#e8f5f3;--warm:#d9820f;--side:#111b2e}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1117;--card:#161c26;--fg:#e7ebf2;--mut:#98a2b3;--line:#2a3241;--acc:#1f9e90;--soft:#14302f;--warm:#f5a524;--side:#090e18}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template-columns:260px minmax(0,1fr) 320px;font:14px/1.7 Vazirmatn,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--fg)}
+input,select,button{font:inherit;color:inherit;width:100%;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc)}input.bad{border-color:#e5484d}
+nav,main,aside{overflow:auto;padding:18px}
+nav{background:var(--side);color:#e9eefb;display:flex;flex-direction:column;gap:10px}
+nav button{background:#ffffff12;border-color:transparent}
+.nm{display:flex;justify-content:space-between;align-items:center;gap:6px}.nm button{width:auto}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+#cal button{padding:3px 0;position:relative}
+#cal .has::after{content:"";position:absolute;bottom:2px;left:calc(50% - 2px);width:4px;height:4px;border-radius:4px;background:var(--warm)}
+#cal .now{border-color:var(--warm)}#cal .on{background:var(--acc);color:#fff}
+.end{margin-top:auto;display:grid;gap:6px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h1{font-size:22px;margin:0}
+#total{font-size:40px;font-weight:bold;color:var(--acc);font-variant-numeric:tabular-nums}
+.tools{display:flex;gap:8px;margin-bottom:12px}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow-x:auto}
+.tr{display:grid;grid-template-columns:22px 98px 98px 48px minmax(90px,1fr) minmax(90px,1.3fr) 112px;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);min-width:610px}
+.th{font-size:12px;color:var(--mut);background:var(--soft)}
+.tr:focus-within{background:var(--soft)}
+.t{display:flex;gap:4px}.t button{width:auto;white-space:nowrap}
+.tr output{text-align:center;font-weight:bold}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:bold}
+.row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1}
+.mut,small{color:var(--mut)}.warn{color:var(--warm)}h4{margin:14px 0 6px}
+@media(max-width:1200px){body{grid-template-columns:240px minmax(0,1fr);height:auto;min-height:100vh}nav{grid-row:span 2}aside{grid-column:2}}
+dialog{border:0;border-radius:20px;background:var(--card);color:var(--fg);width:min(430px,94vw);padding:16px;box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+dialog output,#clk{display:block;font-size:40px;font-weight:bold;text-align:center;direction:ltr;font-variant-numeric:tabular-nums}
+.g{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:10px}
+.g button{padding:7px 2px;font-size:13px}
+button.on,button.ok{background:var(--acc);color:#fff}
+.g [data-ok],.g [data-no]{grid-column:span 3}
+.plan{border:2px dashed var(--warm)}
+.bar{height:9px;border-radius:9px;background:var(--line);overflow:hidden;margin-bottom:6px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.line{direction:ltr;position:relative;height:28px;background:var(--line);border-radius:8px;overflow:hidden}
+.line i{position:absolute;top:0;bottom:0;background:var(--acc)}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:10px 0}
+.kpi b{display:block;font-size:20px}
+#goal{width:70px}
+</style>
+</head>
+<body>
+<nav><b>📘 گزارش مطالعه</b>
+<div class="nm"><button id="prev">قبل</button><b id="month"></b><button id="next">بعد</button></div>
+<div id="cal"></div><button id="now">امروز</button>
+<div class="end"><button id="backup">⬇️ پشتیبان</button><button id="restore">⬆️ بازیابی</button><button id="theme"></button>
+<input type="file" id="file" accept=".json" hidden><small id="store"></small></div></nav>
+<main><header><div><h1 id="dayName"></h1><span class="mut" id="mode"></span></div><output id="total"></output></header>
+<div class="tools"><button id="add" class="ok" title="Ctrl+Enter">➕ بخش جدید</button><button id="split">🗂 تقسیم زمان</button><button id="xlsx">خروجی Excel</button><button id="pdf">خروجی PDF</button></div>
+<div class="sheet"><div class="tr th"><span>#</span><span>شروع</span><span>پایان</span><span>مدت</span><span>درس / فعالیت</span><span>توضیحات</span><span></span></div><div id="list"></div></div></main>
+<aside><div id="rec"></div><div class="card" id="stats"></div></aside>
+<script>
+const $=id=>document.getElementById(id);
+const MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const DAYS=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});
+function jal(date){const o={};fmt.formatToParts(date).forEach(p=>o[p.type]=parseInt(p.value));return[o.year,o.month,o.day]}
+function greg(y,m,d){
+ const off=(m<=7?(m-1)*31:186+(m-7)*30)+d-1;
+ for(const k of[0,-1,1,-2,2,-3,3]){const g=new Date(y+621,2,21+off+k,12),j=jal(g);if(j[0]==y&&j[1]==m&&j[2]==d)return g}
+ return null;
+}
+const pad=n=>String(n).padStart(2,'0');
+const latin=s=>s.replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);
+/* "1715", "915", "9", "9:5" -> 24h "HH:MM"; invalid -> "" */
+function parseTime(v){
+ const s=latin(v).trim().replace(/\D+$/,'');
+ let m=s.match(/^(\d{1,2})\D(\d{1,2})$/);
+ if(!m&&/^\d{1,4}$/.test(s))m=s.length<3?[s,s,0]:[s,s.slice(0,-2),s.slice(-2)];
+ if(!m)return'';
+ const h=+m[1]===24?0:+m[1],n=+m[2];
+ return h<24&&n<60?pad(h)+':'+pad(n):'';
+}
+const AP=['ق.ظ','ب.ظ'];
+const toMin=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+const clock=t=>t?(+t.slice(0,2)%12||12)+t.slice(2):'';
+const period=t=>+t.slice(0,2)<12?0:1;
+const show=t=>t?clock(t)+' '+AP[period(t)]:'';
+function to24(v,p){const h=+v.slice(0,2);return h>=1&&h<=12?pad(h%12+p*12)+v.slice(2):v}
+/* no manual choice: the soonest such time after ref, else 7-11 is morning */
+function guess(v,ref){
+ if(ref){const gap=p=>(toMin(to24(v,p))-toMin(ref)+1440)%1440;return gap(0)<=gap(1)?0:1}
+ const h=+v.slice(0,2);return h>=7&&h<=11?0:1;
+}
+const mem={};let persistent=true;
+function load(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):mem[k]}catch(e){persistent=false;return mem[k]}}
+function save(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){persistent=false;warnStore()}}
+function warnStore(){$('store').textContent=persistent?'اطلاعات خودکار روی همین مرورگر ذخیره می‌شود. گاهی پشتیبان بگیرید.':'⚠️ این مرورگر اطلاعات را ذخیره نمی‌کند؛ قبل از بستن، خروجی یا پشتیبان بگیرید.'}
+
+
+let rows=[],key='',sel,view,auto=true;
+const blank=()=>({start:'',end:'',title:'',note:''});
+function mins(r){return r.start&&r.end?(toMin(r.end)-toMin(r.start)+1440)%1440:0}
+const hm=n=>Math.floor(n/60)+':'+pad(n%60);
+const total=()=>rows.reduce((a,r)=>a+mins(r),0);
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
+const today=()=>addDays(new Date(Date.now()-4*36e5),0); /* day ends at 04:00 */
+const selected=()=>jal(sel);
+function info(){const[y,m,d]=jal(sel),w=DAYS[sel.getDay()];return{day:w,date:`${y}/${pad(m)}/${pad(d)}`,name:`گزارش_${w}_${y}-${pad(m)}-${pad(d)}`}}
+const mk=(tag,cls,html)=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e};
+const time=v=>{v=(v+1440)%1440;return pad(v/60|0)+':'+pad(v%60)};
+const stamp=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dayKey=x=>{const[y,m,d]=jal(x);return`report:${y}/${pad(m)}/${pad(d)}`};
+const dlg=document.body.appendChild(mk('dialog','',''));
+/* planned blocks don't count until marked done */
+const baseMins=mins;mins=r=>r.plan?0:baseMins(r);
+function addRows(k,list){
+  const a=(k===key?rows:load(k)||[]).filter(r=>r.start||r.end||r.title||r.note).concat(list);
+  if(k===key){rows=a;render()}else save(k,a);
+}
+/* time picker */
+function pick(i,f){
+  const r=rows[i];let v=toMin(r[f]||(f==='end'&&r.start)||stamp(Date.now()));
+  const b=(a,n,t,on)=>`<button data-${a}="${n}" class="${on?'on':''}">${t}</button>`;
+  const draw=()=>{const h=v/60|0,m=v%60;dlg.innerHTML=`<b>${f==='start'?'شروع':'پایان'} — P${i+1}</b><output>${time(v)}</output>
+  <div class="g">${[...Array(24)].map((_,k)=>b('h',k,pad(k),k===h)).join('')}</div>
+  <div class="g">${[...Array(12)].map((_,k)=>b('m',k*5,':'+pad(k*5),k*5===m)).join('')}</div>
+  <div class="g">${b('s',-1,'−۱')+b('s',1,'+۱')+b('now',1,'الان')}${f==='end'&&r.start?[25,45,50,75,90].map(n=>b('len',n,n+' دقیقه')).join(''):''}</div>
+  <div class="g">${b('ok',1,'ثبت',true)+b('no',1,'انصراف')}</div>`};
+  dlg.onclick=e=>{const d=e.target.dataset;
+    if(d.no)return dlg.close();
+    if(d.ok){r[f]=time(v);dlg.close();return render()}
+    if(d.h)v=+d.h*60+v%60;
+    if(d.m)v=v-v%60+ +d.m;
+    if(d.s)v=(v+ +d.s+1440)%1440;
+    if(d.now)v=toMin(stamp(Date.now()));
+    if(d.len)v=(toMin(r.start)+ +d.len)%1440;
+    draw()};
+  draw();dlg.showModal();
+}
+/* split a time range into study blocks */
+function planner(){
+  dlg.innerHTML=`<b>تقسیم زمان</b><div class="row"><label>از<input type="time" id="pa"></label><label>تا<input type="time" id="pz"></label></div>
+  <label>الگو (مطالعه + استراحت)<select id="pp"><option value="25,5">۲۵ + ۵</option><option value="50,10" selected>۵۰ + ۱۰</option><option value="75,15">۷۵ + ۱۵</option><option value="90,20">۹۰ + ۲۰</option></select></label>
+  <label>درس‌ها (با ویرگول)<input id="ps" placeholder="ریاضی، فیزیک، عربی"></label>
+  <div class="g"><button data-ok="1" class="ok">بساز</button><button data-no="1">انصراف</button></div>`;
+  dlg.onclick=e=>{const d=e.target.dataset;
+    if(d.no)dlg.close();
+    if(!d.ok||!$('pa').value||!$('pz').value)return;
+    const a=toMin($('pa').value),span=(toMin($('pz').value)-a+1440)%1440,[w,br]=$('pp').value.split(',').map(Number),
+      subs=$('ps').value.split(/[,،]/).map(s=>s.trim()).filter(Boolean),list=[];
+    for(let t=0;t+10<=span;t+=w+br)list.push({start:time(a+t),end:time(a+t+Math.min(w,span-t)),title:subs[list.length%subs.length]||'',note:'',plan:1});
+    dlg.close();addRows(key,list)};
+  dlg.showModal();
+}
+/* analytics */
+const box=$('stats');
+const meter=(l,n,max)=>`<small>${l} — ${hm(n)}</small><div class="bar"><i style="width:${n/(max||1)*100}%"></i></div>`;
+function stats(){
+  const done=rows.filter(r=>mins(r)).map(r=>({s:(toMin(r.start)+1200)%1440,n:mins(r),t:r.title.trim()||'بدون عنوان'})).sort((a,b)=>a.s-b.s);
+  let end=null,gap=0,over=false;const by={};
+  done.forEach(x=>{if(end!==null){if(x.s<end)over=true;else gap+=x.s-end}end=Math.max(end||0,x.s+x.n);by[x.t]=(by[x.t]||0)+x.n});
+  const sum=total(),goal=load('goal')||6;
+  const week=[...Array(7)].map((_,i)=>{const x=new Date(greg(...selected()));x.setDate(x.getDate()-i);const k=dayKey(x);return[DAYS[x.getDay()],(k===key?rows:load(k)||[]).reduce((a,r)=>a+mins(r),0)]});
+  const top=Math.max(...week.map(w=>w[1]));
+  box.innerHTML=`<div class="head">تحلیل و بهینگی<label>هدف (ساعت) <input id="goal" type="number" min="1" max="18" value="${goal}"></label></div>
+  <div class="bar"><i style="width:${Math.min(100,sum/goal/.6)}%"></i></div><small>${hm(sum)} از ${goal} ساعت</small>
+  <div class="kpi"><div><b>${done.length}</b>بازه</div><div><b>${hm(gap)}</b>فاصله‌ها</div><div><b>${sum?Math.round(sum/(sum+gap)*100):0}٪</b>بهینگی</div></div>
+  <div class="line">${done.map(x=>`<i style="left:${x.s/14.4}%;width:${x.n/14.4}%"></i>`).join('')}</div><small class="mut">خط زمان: ۴ صبح تا ۴ صبح</small>
+  ${over?'<div class="warn">⚠️ بعضی بازه‌ها تداخل دارند</div>':''}
+  <h4>سهم درس‌ها</h4>${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([t,n])=>meter(esc(t),n,sum)).join('')}
+  <h4>۷ روز اخیر</h4>${week.map(([l,n])=>meter(l,n,top)).join('')}`;
+  $('goal').onchange=e=>{save('goal',+e.target.value||6);stats()};
+}
+/* live recording */
+$('rec').append(mk('div','card',`<div class="head">ثبت زنده</div><output id="clk"></output><input id="ts" placeholder="الان چه می‌خوانی؟"><button id="tb" class="ok" style="margin-top:8px"></button>`));
+let live=load('timer')||null;
+function beat(){
+  const s=live?(Date.now()-live.s)/1000|0:0;
+  $('clk').textContent=`${s/3600|0}:${pad(s/60%60|0)}:${pad(s%60)}`;
+  $('tb').textContent=live?'⏹ توقف و ثبت':'▶ شروع مطالعه';
+}
+$('ts').value=live?live.t:'';
+$('ts').oninput=()=>{if(live){live.t=$('ts').value;save('timer',live)}};
+$('tb').onclick=()=>{
+  if(!live)live={s:Date.now(),t:$('ts').value};
+  else{
+    if(Date.now()-live.s>=60000){const d=new Date(live.s);d.setHours(d.getHours()-4);addRows(dayKey(d),[{start:stamp(live.s),end:stamp(Date.now()),title:$('ts').value,note:''}])}
+    live=null;
+  }
+  save('timer',live);beat();
+};
+setInterval(beat,1000);beat();
+function download(blob,name){
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+const enc=new TextEncoder();
+/* ---------- Excel ---------- */
+const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+function crc(b){let c=~0;for(const x of b)c=CRC[(c^x)&255]^(c>>>8);return(~c)>>>0}
+function zip(files){
+ const parts=[],central=[];let off=0,csize=0;
+ const le=a=>{const o=[];for(const[v,n]of a)for(let i=0;i<n;i++)o.push((v>>>(8*i))&255);return new Uint8Array(o)};
+ for(const[name,text]of files){
+  const n=enc.encode(name),d=enc.encode(text),c=crc(d);
+  const com=[[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[c,4],[d.length,4],[d.length,4],[n.length,2],[0,2]];
+  const h=le([[0x04034b50,4],...com]);parts.push(h,n,d);
+  const ch=le([[0x02014b50,4],[20,2],...com,[0,2],[0,2],[0,2],[0,4],[off,4]]);central.push(ch,n);
+  off+=h.length+n.length+d.length;csize+=ch.length+n.length;
+ }
+ const end=le([[0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[csize,4],[off,4],[0,2]]);
+ return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const esc=s=>String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function makeXlsx(){
+ const i=info();
+ const S=(ref,v,s)=>`<c r="${ref}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+ const T=(ref,t)=>t?`<c r="${ref}" s="3"><v>${(+t.slice(0,2)*60+ +t.slice(3,5))/1440}</v></c>`:`<c r="${ref}" s="3"/>`;
+ let x=`<row r="1">${S('A1',`گزارش ${i.day} ${i.date}`,1)}</row><row r="2">`+['بخش','شروع','پایان','مدت','درس / فعالیت','توضیحات'].map((h,k)=>S('ABCDEF'[k]+2,h,2)).join('')+'</row>';
+ rows.forEach((r,k)=>{const n=k+3;x+=`<row r="${n}">${S('A'+n,'P'+(k+1),5)}${T('B'+n,r.start)}${T('C'+n,r.end)}<c r="D${n}" s="4"><v>${mins(r)/1440}</v></c>${S('E'+n,r.title,5)}${S('F'+n,r.note,5)}</row>`});
+ const t=rows.length+3;
+ x+=`<row r="${t}">${S('A'+t,'مجموع',2)}<c r="D${t}" s="4">${rows.length?`<f>SUM(D3:D${t-1})</f>`:''}<v>${total()/1440}</v></c></row>`;
+ const ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',h='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',ct='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+ const xf=(num,font,fill)=>`<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>`;
+ return zip([
+ ['[Content_Types].xml',`${h}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${ct}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${ct}styles+xml"/></Types>`],
+ ['_rels/.rels',`${h}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+ ['xl/workbook.xml',`${h}<workbook ${ns} xmlns:r="${rel}"><sheets><sheet name="گزارش" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+ ['xl/_rels/workbook.xml.rels',`${h}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+ ['xl/styles.xml',`${h}<styleSheet ${ns}><numFmts count="2"><numFmt numFmtId="164" formatCode="h:mm AM/PM"/><numFmt numFmtId="165" formatCode="[h]:mm"/></numFmts><fonts count="2"><font><sz val="12"/><name val="Tahoma"/></font><font><b/><sz val="12"/><name val="Tahoma"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE4FF"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6"><xf/>${xf(0,1,0)}${xf(0,1,2)}${xf(164,0,0)}${xf(165,0,0)}${xf(0,0,0)}</cellXfs></styleSheet>`],
+ ['xl/worksheets/sheet1.xml',`${h}<worksheet ${ns}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews><sheetFormatPr defaultRowHeight="20"/><cols>${[8,10,10,10,32,44].map((w,k)=>`<col min="${k+1}" max="${k+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${x}</sheetData><mergeCells count="1"><mergeCell ref="A1:F1"/></mergeCells><pageSetup paperSize="9" fitToHeight="0"/></worksheet>`]
+ ]);
+}
+/* ---------- PDF: draw pages on canvas, so Persian text is shaped correctly ---------- */
+function makePdf(){
+ const i=info(),W=1240,H=1754,M=60,cols=[70,150,150,100,290,360],LH=36;
+ const pages=[];let cv,g,y;
+ function text(s,cx,cy){g.fillStyle='#111';g.fillText(s,cx,cy)}
+ function wrap(s,w){
+  const out=[];
+  for(const para of String(s).split('\n')){
+   let line='';
+   for(let word of para.split(/\s+/)){
+    const t=line?line+' '+word:word;
+    if(g.measureText(t).width<=w){line=t;continue}
+    if(line)out.push(line);
+    while(g.measureText(word).width>w){let n=word.length-1;while(n>1&&g.measureText(word.slice(0,n)).width>w)n--;out.push(word.slice(0,n));word=word.slice(n)}
+    line=word;
+   }
+   out.push(line);
+  }
+  return out;
+ }
+ function row(lines,h,bg){
+  let x=W-M;
+  cols.forEach((w,k)=>{
+   x-=w;if(bg){g.fillStyle=bg;g.fillRect(x,y,w,h)}
+   g.strokeStyle='#888';g.strokeRect(x,y,w,h);
+   lines[k].forEach((l,n)=>text(l,x+w/2,y+h/2+(n-(lines[k].length-1)/2)*LH));
+  });
+  y+=h;
+ }
+ const font=b=>g.font=(b?'bold ':'')+'24px Vazirmatn,Tahoma,sans-serif';
+ function page(){
+  cv=document.createElement('canvas');cv.width=W;cv.height=H;pages.push(cv);g=cv.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);g.direction='rtl';g.textAlign='center';g.textBaseline='middle';
+  g.font='bold 36px Tahoma,sans-serif';text(`گزارش ${i.day} ${i.date}`,W/2,80);
+  y=140;font(true);row(['بخش','شروع','پایان','مدت','درس / فعالیت','توضیحات'].map(s=>[s]),60,'#dce4ff');font();
+ }
+ page();
+ rows.forEach((r,k)=>{
+  const title=wrap(r.title,cols[4]-20),note=wrap(r.note,cols[5]-20),n=Math.max(title.length,note.length),per=38;
+  for(let s=0;s<n;s+=per){
+   const a=title.slice(s,s+per),b=note.slice(s,s+per),h=Math.max(a.length,b.length,1)*LH+24;
+   if(y+h>H-M)page();
+   row([['P'+(k+1)],[s?'':show(r.start)],[s?'':show(r.end)],[s?'':hm(mins(r))],a,b],h);
+  }
+ });
+ if(y+90>H-M)page();
+ g.font='bold 30px Tahoma,sans-serif';text('مجموع مطالعه: '+hm(total()),W/2,y+50);
+ const parts=[],offs=[];let len=0;
+ const put=v=>{const b=typeof v=='string'?enc.encode(v):v;parts.push(b);len+=b.length};
+ const obj=(n,body,stream)=>{offs[n]=len;put(`${n} 0 obj\n${body}\n`);if(stream){put('stream\n');put(stream);put('\nendstream\n')}put('endobj\n')};
+ put('%PDF-1.4\n');
+ obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+ obj(2,`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_,k)=>(3+k*3)+' 0 R').join(' ')}]>>`);
+ pages.forEach((c,k)=>{
+  const p=3+k*3,img=Uint8Array.from(atob(c.toDataURL('image/jpeg',.92).split(',')[1]),ch=>ch.charCodeAt(0)),cmd='q 595 0 0 842 0 0 cm /I Do Q';
+  obj(p,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${p+2} 0 R>>>>/Contents ${p+1} 0 R>>`);
+  obj(p+1,`<</Length ${cmd.length}>>`,cmd);
+  obj(p+2,`<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>`,img);
+ });
+ const x=len,N=offs.length;
+ put(`xref\n0 ${N}\n0000000000 65535 f \n`);
+ for(let n=1;n<N;n++)put(String(offs[n]).padStart(10,'0')+' 00000 n \n');
+ put(`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+ return new Blob(parts,{type:'application/pdf'});
+}
+$('backup').onclick=()=>{
+ const all={...mem};
+ try{for(let k=0;k<localStorage.length;k++){const n=localStorage.key(k);if(n.startsWith('report:'))all[n]=load(n)}}catch(e){}
+ download(new Blob([JSON.stringify(all)],{type:'application/json'}),'backup_'+info().name+'.json');
+};
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ try{
+  const data=JSON.parse(await e.target.files[0].text());
+  if(!confirm('روزهای داخل پشتیبان جایگزین همان روزهای فعلی شوند؟'))return;
+  for(const k in data)if(k.startsWith('report:')&&Array.isArray(data[k]))save(k,data[k].map(r=>({start:String(r.start||''),end:String(r.end||''),title:String(r.title||''),note:String(r.note||''),plan:r.plan?1:0})));
+  openDay();alert('بازیابی شد');
+ }catch(err){alert('فایل پشتیبان معتبر نیست')}
+ e.target.value='';
+};
+
+function openDay(){go(sel)}
+function go(d){
+  sel=view=d;key=dayKey(d);auto=key===dayKey(today());
+  const[y,m,n]=jal(d);
+  $('dayName').textContent=`${DAYS[d.getDay()]} ${n} ${MONTHS[m-1]} ${y}`;
+  $('mode').textContent=auto?'امروز':'روز انتخابی';
+  rows=(load(key)||[blank()]).map(r=>({...r}));render();
+}
+function calendar(){
+  let d=addDays(view,1-jal(view)[2]);const[y,m]=jal(d);
+  $('month').textContent=MONTHS[m-1]+' '+y;
+  $('cal').innerHTML=[...'شیدسچپج'].map(c=>`<small>${c}</small>`).join('');
+  for(let first=true;jal(d)[1]===m;d=addDays(d,1),first=false){
+    const day=d,k=dayKey(d),has=(k===key?rows:load(k))?.some(r=>r.start||r.title);
+    const b=mk('button',[k===key&&'on',k===dayKey(today())&&'now',has&&'has'].filter(Boolean).join(' '),jal(d)[2]);
+    if(first)b.style.gridColumnStart=(d.getDay()+1)%7+1;
+    b.onclick=()=>go(day);$('cal').append(b);
+  }
+}
+function update(){save(key,rows);$('total').textContent=hm(total());stats();calendar()}
+function render(){
+  $('list').innerHTML='';
+  rows.forEach((r,i)=>{
+    const cell=f=>`<span class="t"><input data-f="${f}" dir="ltr" placeholder="--:--" maxlength="5"><button data-pick="${f}">🕒</button></span>`;
+    const c=mk('div','tr'+(r.plan?' plan':''),`<b>${i+1}</b>${cell('start')}${cell('end')}<output></output>
+    <input data-f="title" placeholder="درس / فعالیت"><input data-f="note" placeholder="توضیحات">
+    <span class="t">${r.plan?'<button class="ok" data-done>✓ انجام</button>':''}<button data-del title="حذف">✕</button></span>`);
+    const paint=()=>c.querySelector('output').textContent=r.plan?'برنامه':mins(r)?hm(mins(r)):'—';
+    c.querySelectorAll('[data-f]').forEach(e=>{
+      const f=e.dataset.f,isTime=f==='start'||f==='end';
+      e.value=r[f]||'';
+      e.oninput=()=>{r[f]=isTime?parseTime(e.value):e.value;e.classList.remove('bad');paint();update()};
+      if(isTime)e.onblur=()=>{if(r[f])e.value=r[f];else if(e.value)e.classList.add('bad')};
+    });
+    c.onclick=e=>{const d=e.target.dataset;
+      if(d.pick)pick(i,d.pick);
+      if('done' in d){r.plan=0;render()}
+      if('del' in d&&confirm('این بخش حذف شود؟')){rows.splice(i,1);render()}
+    };
+    paint();$('list').append(c);
+  });
+  update();
+}
+$('add').onclick=()=>{const start=rows.at(-1)?.end||'';rows.push({...blank(),start});render();$('list').lastChild.querySelectorAll('input')[start?1:0].focus()};
+$('split').onclick=planner;
+$('xlsx').onclick=()=>download(makeXlsx(),info().name+'.xlsx');
+$('pdf').onclick=()=>download(makePdf(),info().name+'.pdf');
+$('prev').onclick=()=>{view=addDays(view,-jal(view)[2]);calendar()};
+$('next').onclick=()=>{view=addDays(view,33-jal(view)[2]);calendar()};
+$('now').onclick=()=>go(today());
+const setTheme=t=>{document.documentElement.dataset.theme=t;$('theme').textContent=t==='dark'?'☀️ حالت روشن':'🌙 حالت تاریک'};
+setTheme(load('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';save('theme',t);setTheme(t)};
+document.onkeydown=e=>{if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();$('add').onclick()}};
+setInterval(()=>{if(auto&&key!==dayKey(today()))go(today())},30000);
+go(today());warnStore();
+</script>
+</body>
+</html>
